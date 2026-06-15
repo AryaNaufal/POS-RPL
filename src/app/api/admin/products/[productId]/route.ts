@@ -18,13 +18,21 @@ export async function PATCH(
         sku?: string;
         name?: string;
         categoryId?: string | null;
+        category_id?: string | null;
         unitId?: string | null;
+        unit_id?: string | null;
         buyPrice?: number;
+        buy_price?: number;
         sellPrice?: number;
+        sell_price?: number;
         minStock?: number;
+        min_stock?: number;
         trackStock?: boolean;
+        track_stock?: boolean;
         imageUrl?: string | null;
+        image_url?: string | null;
         isActive?: boolean;
+        is_active?: boolean;
       }
     | null;
 
@@ -35,14 +43,30 @@ export async function PATCH(
   const payload: Record<string, unknown> = {};
   if (typeof body.sku === "string" && body.sku.trim()) payload.sku = body.sku.trim().toUpperCase().replace(/\s+/g, "-");
   if (typeof body.name === "string" && body.name.trim()) payload.name = body.name.trim();
-  if (typeof body.categoryId === "string") payload.category_id = body.categoryId || null;
-  if (typeof body.unitId === "string") payload.unit_id = body.unitId || null;
-  if (typeof body.buyPrice === "number" && body.buyPrice >= 0) payload.buy_price = body.buyPrice;
-  if (typeof body.sellPrice === "number" && body.sellPrice >= 0) payload.sell_price = body.sellPrice;
-  if (typeof body.minStock === "number" && body.minStock >= 0) payload.min_stock = body.minStock;
-  if (typeof body.trackStock === "boolean") payload.track_stock = body.trackStock;
-  if (typeof body.imageUrl === "string") payload.image_url = body.imageUrl.trim() || null;
-  if (typeof body.isActive === "boolean") payload.is_active = body.isActive;
+
+  const categoryId = body.categoryId !== undefined ? body.categoryId : body.category_id;
+  if (typeof categoryId === "string") payload.category_id = categoryId || null;
+
+  const unitId = body.unitId !== undefined ? body.unitId : body.unit_id;
+  if (typeof unitId === "string") payload.unit_id = unitId || null;
+
+  const buyPrice = body.buyPrice !== undefined ? body.buyPrice : body.buy_price;
+  if (typeof buyPrice === "number" && buyPrice >= 0) payload.buy_price = buyPrice;
+
+  const sellPrice = body.sellPrice !== undefined ? body.sellPrice : body.sell_price;
+  if (typeof sellPrice === "number" && sellPrice >= 0) payload.sell_price = sellPrice;
+
+  const minStock = body.minStock !== undefined ? body.minStock : body.min_stock;
+  if (typeof minStock === "number" && minStock >= 0) payload.min_stock = minStock;
+
+  const trackStock = body.trackStock !== undefined ? body.trackStock : body.track_stock;
+  if (typeof trackStock === "boolean") payload.track_stock = trackStock;
+
+  const imageUrl = body.imageUrl !== undefined ? body.imageUrl : body.image_url;
+  if (typeof imageUrl === "string") payload.image_url = imageUrl.trim() || null;
+
+  const isActive = body.isActive !== undefined ? body.isActive : body.is_active;
+  if (typeof isActive === "boolean") payload.is_active = isActive;
 
   if (Object.keys(payload).length === 0) {
     return NextResponse.json({ error: "Tidak ada data untuk diupdate" }, { status: 400 });

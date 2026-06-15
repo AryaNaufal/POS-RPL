@@ -49,12 +49,19 @@ export async function POST(request: Request) {
         sku?: string;
         name?: string;
         categoryId?: string | null;
+        category_id?: string | null;
         unitId?: string | null;
+        unit_id?: string | null;
         buyPrice?: number;
+        buy_price?: number;
         sellPrice?: number;
+        sell_price?: number;
         minStock?: number;
+        min_stock?: number;
         trackStock?: boolean;
+        track_stock?: boolean;
         imageUrl?: string | null;
+        image_url?: string | null;
       }
     | null;
 
@@ -62,13 +69,22 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "SKU dan nama produk wajib diisi" }, { status: 400 });
   }
 
-  const buyPrice = Number(body.buyPrice ?? 0);
-  const sellPrice = Number(body.sellPrice ?? 0);
-  const minStock = Number(body.minStock ?? 0);
+  const buyPriceRaw = body.buyPrice !== undefined ? body.buyPrice : body.buy_price;
+  const sellPriceRaw = body.sellPrice !== undefined ? body.sellPrice : body.sell_price;
+  const minStockRaw = body.minStock !== undefined ? body.minStock : body.min_stock;
+
+  const buyPrice = Number(buyPriceRaw ?? 0);
+  const sellPrice = Number(sellPriceRaw ?? 0);
+  const minStock = Number(minStockRaw ?? 0);
 
   if (buyPrice < 0 || sellPrice < 0 || minStock < 0) {
     return NextResponse.json({ error: "Nilai harga/stok tidak valid" }, { status: 400 });
   }
+
+  const categoryId = body.categoryId !== undefined ? body.categoryId : body.category_id;
+  const unitId = body.unitId !== undefined ? body.unitId : body.unit_id;
+  const trackStock = body.trackStock !== undefined ? body.trackStock : body.track_stock;
+  const imageUrlRaw = body.imageUrl !== undefined ? body.imageUrl : body.image_url;
 
   const supabase = createServiceClient();
   const { data, error } = await supabase
@@ -76,13 +92,13 @@ export async function POST(request: Request) {
     .insert({
       sku: normalizeSku(body.sku),
       name: body.name.trim(),
-      category_id: body.categoryId || null,
-      unit_id: body.unitId || null,
+      category_id: categoryId || null,
+      unit_id: unitId || null,
       buy_price: buyPrice,
       sell_price: sellPrice,
       min_stock: minStock,
-      track_stock: body.trackStock ?? true,
-      image_url: body.imageUrl?.trim() || PLACEHOLDER_IMAGE_URL,
+      track_stock: trackStock ?? true,
+      image_url: imageUrlRaw?.trim() || PLACEHOLDER_IMAGE_URL,
       is_active: true,
     })
     .select("id")

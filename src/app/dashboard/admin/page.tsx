@@ -5,7 +5,7 @@ import Link from "next/link";
 
 type LowStockRow = {
   qty_on_hand: number | string | null;
-  products: { min_stock: number | string | null } | null;
+  products: { min_stock: number | string | null }[] | null;
 };
 
 function formatRupiah(value: number) {
@@ -47,7 +47,7 @@ export default async function AdminPage() {
   const omzetHariIni = (todaySales ?? []).reduce((sum, s) => sum + Number(s.grand_total), 0);
   const omzetBulanIni = (monthlySales ?? []).reduce((sum, s) => sum + Number(s.grand_total), 0);
   const lowStockCount = ((lowStockRows ?? []) as LowStockRow[]).filter(
-    (row) => Number(row.qty_on_hand ?? 0) <= Number(row.products?.min_stock ?? 0)
+    (row) => Number(row.qty_on_hand ?? 0) <= Number(row.products?.[0]?.min_stock ?? 0)
   ).length;
 
   return (
