@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdminSession } from "@/lib/auth/admin-request";
-import { createServiceClient } from "@/lib/supabase/service";
+import { createServiceClient } from "@/lib/mysql/service";
 import { getAccessibleStoreIds } from "@/lib/auth/store-scope";
 
 export async function GET(request: Request) {
@@ -21,8 +21,8 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Anda tidak punya akses ke store ini." }, { status: 403 });
   }
 
-  const supabase = createServiceClient();
-  let query = supabase
+  const db = createServiceClient();
+  let query = db
     .from("sales")
     .select(
       "id, invoice_no, store_id, cashier_id, customer_id, status, subtotal, discount_total, tax_total, service_total, grand_total, paid_total, change_total, note, sold_at, created_at, stores(id, name), customers(id, name), users:cashier_id(id, name, email)"

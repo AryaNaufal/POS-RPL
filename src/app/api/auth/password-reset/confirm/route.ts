@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createServiceClient } from "@/lib/supabase/service";
+import { createServiceClient } from "@/lib/mysql/service";
 import {
   hashPassword,
   hashPasswordResetToken,
@@ -32,8 +32,8 @@ export async function POST(request: Request) {
   }
 
   const tokenHash = hashPasswordResetToken(token);
-  const supabase = createServiceClient();
-  const { data: resetToken, error } = await supabase
+  const db = createServiceClient();
+  const { data: resetToken, error } = await db
     .from("password_reset_tokens")
     .select("id, user_id, expires_at, used_at")
     .eq("token_hash", tokenHash)
@@ -52,7 +52,7 @@ export async function POST(request: Request) {
   }
 
   const passwordHash = hashPassword(password);
-  const { error: updateUserError } = await supabase
+  const { error: updateUserError } = await db
     .from("users")
     .update({ password_hash: passwordHash })
     .eq("id", resetToken.user_id);
@@ -61,7 +61,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Gagal memperbarui password." }, { status: 500 });
   }
 
-  const { error: markTokenError } = await supabase
+  const { error: markTokenError } = await db
     .from("password_reset_tokens")
     .update({ used_at: new Date().toISOString() })
     .eq("id", resetToken.id);

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createServiceClient } from "@/lib/supabase/service";
+import { createServiceClient } from "@/lib/mysql/service";
 import {
   buildPasswordResetExpiryDate,
   createPasswordResetTokenPair,
@@ -19,8 +19,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ message: GENERIC_MESSAGE });
     }
 
-    const supabase = createServiceClient();
-    const { data: user, error } = await supabase
+    const db = createServiceClient();
+    const { data: user, error } = await db
       .from("users")
       .select("id, email, is_active")
       .eq("email", email)
@@ -35,7 +35,7 @@ export async function POST(request: Request) {
     const { origin } = new URL(request.url);
     const resetUrl = `${origin}/reset-password/${token}`;
 
-    const { error: cleanupError } = await supabase
+    const { error: cleanupError } = await db
       .from("password_reset_tokens")
       .delete()
       .eq("user_id", user.id)
@@ -45,7 +45,7 @@ export async function POST(request: Request) {
       console.error("[password-reset][request] cleanup token error:", cleanupError);
     }
 
-    const { error: insertError } = await supabase.from("password_reset_tokens").insert({
+    const { error: insertError } = await db.from("password_reset_tokens").insert({
       user_id: user.id,
       token_hash: tokenHash,
       expires_at: expiresAt.toISOString(),

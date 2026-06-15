@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdminSession } from "@/lib/auth/admin-request";
-import { createServiceClient } from "@/lib/supabase/service";
+import { createServiceClient } from "@/lib/mysql/service";
 import { writeAuditLogSafe } from "@/lib/audit/write-audit-log";
 
 function normalizeCustomerCode(value: string) {
@@ -21,8 +21,8 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const keyword = searchParams.get("keyword")?.trim();
 
-  const supabase = createServiceClient();
-  let query = supabase
+  const db = createServiceClient();
+  let query = db
     .from("customers")
     .select("id, code, name, phone, email, address, created_at, updated_at")
     .order("created_at", { ascending: false });
@@ -47,12 +47,12 @@ export async function POST(request: Request) {
 
   const body = (await request.json().catch(() => null)) as
     | {
-        code?: string | null;
-        name?: string;
-        phone?: string | null;
-        email?: string | null;
-        address?: string | null;
-      }
+      code?: string | null;
+      name?: string;
+      phone?: string | null;
+      email?: string | null;
+      address?: string | null;
+    }
     | null;
 
   if (!body?.name) {
@@ -73,8 +73,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Format email customer tidak valid" }, { status: 400 });
   }
 
-  const supabase = createServiceClient();
-  const { data, error } = await supabase
+  const db = createServiceClient();
+  const { data, error } = await db
     .from("customers")
     .insert({
       code,

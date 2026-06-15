@@ -1,4 +1,4 @@
-import { createServiceClient } from "@/lib/supabase/service";
+import { createServiceClient } from "@/lib/mysql/service";
 import { AssignmentRow } from "@/types/auth/store-scope";
 import { StoreRoleCode, STORE_ROLE_MATRIX } from "@/types/auth/permission";
 
@@ -11,9 +11,9 @@ export async function getAccessibleStoreIds(
   allowedRoles: readonly StoreRoleCode[]
 ) {
   const roleCodes = uniqueRoleCodes(allowedRoles);
-  const supabase = createServiceClient();
+  const db = createServiceClient();
 
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from("user_store_roles")
     .select("store_id, roles!inner(code)")
     .eq("user_id", userId)
@@ -34,9 +34,9 @@ export async function hasStoreAccess(
   allowedRoles: readonly StoreRoleCode[]
 ) {
   const roleCodes = uniqueRoleCodes(allowedRoles);
-  const supabase = createServiceClient();
+  const db = createServiceClient();
 
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from("user_store_roles")
     .select("id, roles!inner(code)")
     .eq("user_id", userId)

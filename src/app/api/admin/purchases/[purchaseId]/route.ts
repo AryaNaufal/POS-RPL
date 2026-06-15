@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdminSession } from "@/lib/auth/admin-request";
-import { createServiceClient } from "@/lib/supabase/service";
+import { createServiceClient } from "@/lib/mysql/service";
 import { hasStoreAccess } from "@/lib/auth/store-scope";
 import { writeAuditLogSafe } from "@/lib/audit/write-audit-log";
 
@@ -12,8 +12,8 @@ export async function GET(
   const auth = await requireAdminSession();
   if (!auth.ok) return auth.response;
 
-  const supabase = createServiceClient();
-  const { data: purchase, error } = await supabase
+  const db = createServiceClient();
+  const { data: purchase, error } = await db
     .from("purchases")
     .select(
       "*, stores(id, code, name), suppliers(id, code, name), users(id, name, email), purchase_items(*)"
@@ -47,8 +47,8 @@ export async function PATCH(
     note?: string | null;
   } | null;
 
-  const supabase = createServiceClient();
-  const { data: purchase, error: fetchError } = await supabase
+  const db = createServiceClient();
+  const { data: purchase, error: fetchError } = await db
     .from("purchases")
     .select("store_id, status")
     .eq("id", purchaseId)
@@ -78,7 +78,7 @@ export async function PATCH(
     if (body.status === "received") updateData.received_at = new Date().toISOString();
   }
 
-  const { data: updatedPurchase, error: updateError } = await supabase
+  const { data: updatedPurchase, error: updateError } = await db
     .from("purchases")
     .update(updateData)
     .eq("id", purchaseId)
@@ -98,7 +98,7 @@ export async function PATCH(
 
   // If status changed to 'received' from draft, update stocks once.
   if (purchase.status === "draft" && body?.status === "received") {
-    const { data: items, error: itemsError } = await supabase
+    const { data: items, error: itemsError } = await db
       .from("purchase_items")
       .select("product_id, qty, unit_cost")
       .eq("purchase_id", purchaseId);
@@ -110,7 +110,7 @@ export async function PATCH(
         if (!item.product_id) continue;
 
         // 1. Update or Insert product_stocks
-        const { data: stock, error: stockFetchError } = await supabase
+        const { data: stock, error: stockFetchError } = await db
           .from("product_stocks")
           .select("qty_on_hand")
           .eq("product_id", item.product_id)
@@ -126,13 +126,13 @@ export async function PATCH(
         const newQty = currentQty + Number(item.qty);
 
         if (!stock) {
-          await supabase.from("product_stocks").insert({
+          await db.from("product_stocks").insert({
             product_id: item.product_id,
             store_id: purchase.store_id,
             qty_on_hand: newQty,
           });
         } else {
-          await supabase
+          await db
             .from("product_stocks")
             .update({ qty_on_hand: newQty })
             .eq("product_id", item.product_id)
@@ -140,7 +140,7 @@ export async function PATCH(
         }
 
         // 2. Insert stock_movements
-        await supabase.from("stock_movements").insert({
+        await db.from("stock_movements").insert({
           product_id: item.product_id,
           store_id: purchase.store_id,
           movement_type: "purchase",
@@ -165,8 +165,8 @@ export async function DELETE(
   const auth = await requireAdminSession();
   if (!auth.ok) return auth.response;
 
-  const supabase = createServiceClient();
-  const { data: purchase, error: fetchError } = await supabase
+  const db = createServiceClient();
+  const { data: purchase, error: fetchError } = await db
     .from("purchases")
     .select("store_id, status")
     .eq("id", purchaseId)
@@ -185,7 +185,7 @@ export async function DELETE(
     return NextResponse.json({ error: "Hanya pembelian draft yang dapat dihapus." }, { status: 400 });
   }
 
-  const { error: deleteError } = await supabase
+  const { error: deleteError } = await db
     .from("purchases")
     .delete()
     .eq("id", purchaseId);

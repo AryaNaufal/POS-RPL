@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { SESSION_COOKIE_NAME, verifySessionToken } from "@/lib/auth/session";
-import { createServiceClient } from "@/lib/supabase/service";
+import { createServiceClient } from "@/lib/mysql/service";
 import type { Sale } from "@/types/entities/sale";
 import type { SaleItem } from "@/types/entities/sale-item";
 import type { Store } from "@/types/entities/store";
@@ -23,17 +23,19 @@ type UserStoreWithStore = {
 
 export default async function KasirPage() {
   const cookieStore = await cookies();
-  const session = verifySessionToken(cookieStore.get(SESSION_COOKIE_NAME)?.value);
+  const session = verifySessionToken(
+    cookieStore.get(SESSION_COOKIE_NAME)?.value,
+  );
 
   if (!session) {
     redirect("/");
   }
 
-  const supabase = createServiceClient();
+  const db = createServiceClient();
   const startOfToday = new Date();
   startOfToday.setHours(0, 0, 0, 0);
 
-  const { data: assignmentRaw } = await supabase
+  const { data: assignmentRaw } = await db
     .from("user_store_roles")
     .select("store_id, stores(*)")
     .eq("user_id", session.userId)
@@ -47,23 +49,34 @@ export default async function KasirPage() {
     redirect("/dashboard");
   }
 
-  const { data: salesRowsRaw } = await supabase
+  const { data: salesRowsRaw } = await db
     .from("sales")
-    .select("id, grand_total, status, discount_total, customer_id, customers(name), invoice_no")
+    .select(
+      "id, grand_total, status, discount_total, customer_id, customers(name), invoice_no",
+    )
     .eq("store_id", activeStore.id)
     .eq("cashier_id", session.userId)
     .gte("sold_at", startOfToday.toISOString())
     .order("sold_at", { ascending: false });
 
-  const salesRows = (salesRowsRaw ?? []) as unknown as (Sale & { customers: { name: string } | null })[];
+  const salesRows = (salesRowsRaw ?? []) as unknown as (Sale & {
+    customers: { name: string } | null;
+  })[];
 
-  const completedSales = salesRows.filter((sale) => sale.status === "completed");
+  const completedSales = salesRows.filter(
+    (sale) => sale.status === "completed",
+  );
   const avgValue =
     completedSales.length > 0
-      ? completedSales.reduce((sum, sale) => sum + Number(sale.grand_total ?? 0), 0) /
-        completedSales.length
+      ? completedSales.reduce(
+          (sum, sale) => sum + Number(sale.grand_total ?? 0),
+          0,
+        ) / completedSales.length
       : 0;
-  const omzetHariIni = completedSales.reduce((sum, sale) => sum + Number(sale.grand_total ?? 0), 0);
+  const omzetHariIni = completedSales.reduce(
+    (sum, sale) => sum + Number(sale.grand_total ?? 0),
+    0,
+  );
 
   const shiftStats = [
     { label: "Transaksi Shift Ini", value: String(completedSales.length) },
@@ -74,11 +87,11 @@ export default async function KasirPage() {
   const recentSaleIds = salesRows.slice(0, 10).map((sale) => sale.id);
   let itemCounts = new Map<string, number>();
   if (recentSaleIds.length > 0) {
-    const { data: saleItemsRaw } = await supabase
+    const { data: saleItemsRaw } = await db
       .from("sale_items")
       .select("sale_id, qty")
       .in("sale_id", recentSaleIds);
-    
+
     const saleItems = (saleItemsRaw ?? []) as SaleItem[];
 
     itemCounts = saleItems.reduce((map, item) => {
@@ -93,10 +106,7 @@ export default async function KasirPage() {
     code: sale.invoice_no,
     customer: sale.customers?.name ?? "Walk-in",
     item: itemCounts.get(sale.id) ?? 0,
-    status:
-      sale.status === "completed"
-        ? "Selesai"
-        : "Selesai",
+    status: sale.status === "completed" ? "Selesai" : "Selesai",
   }));
 
   return (
@@ -104,8 +114,12 @@ export default async function KasirPage() {
       <header className="rounded-3xl border border-white/80 bg-white/85 p-5 shadow-sm backdrop-blur-sm sm:p-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-700">Area Kasir</p>
-            <h1 className="mt-1 text-2xl font-semibold text-foreground">Operasional Shift Kasir</h1>
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-700">
+              Area Kasir
+            </p>
+            <h1 className="mt-1 text-2xl font-semibold text-foreground">
+              Operasional Shift Kasir
+            </h1>
             <p className="mt-2 text-sm text-muted-foreground">
               User aktif: {session.email} | Store: {activeStore.name}
             </p>
@@ -123,12 +137,19 @@ export default async function KasirPage() {
         <div className="flex flex-col gap-5">
           <section className="grid gap-4 sm:grid-cols-2">
             {shiftStats.map((item) => (
-              <Card key={item.label} className="rounded-2xl border-white/80 bg-white/90 shadow-sm">
+              <Card
+                key={item.label}
+                className="rounded-2xl border-white/80 bg-white/90 shadow-sm"
+              >
                 <CardHeader className="pb-2">
-                  <CardTitle className="text-sm font-medium text-muted-foreground">{item.label}</CardTitle>
+                  <CardTitle className="text-sm font-medium text-muted-foreground">
+                    {item.label}
+                  </CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <p className="text-2xl font-semibold text-foreground">{item.value}</p>
+                  <p className="text-2xl font-semibold text-foreground">
+                    {item.value}
+                  </p>
                 </CardContent>
               </Card>
             ))}
@@ -157,9 +178,16 @@ export default async function KasirPage() {
                     </tr>
                   ) : null}
                   {queueData.map((item) => (
-                    <tr key={item.id} className="border-b border-border/50 last:border-b-0">
-                      <td className="py-3 pr-4 font-medium text-foreground">{item.code}</td>
-                      <td className="py-3 pr-4 text-muted-foreground">{item.customer}</td>
+                    <tr
+                      key={item.id}
+                      className="border-b border-border/50 last:border-b-0"
+                    >
+                      <td className="py-3 pr-4 font-medium text-foreground">
+                        {item.code}
+                      </td>
+                      <td className="py-3 pr-4 text-muted-foreground">
+                        {item.customer}
+                      </td>
                       <td className="py-3 pr-4 text-foreground">{item.item}</td>
                       <td className="py-3">
                         <span className="rounded-full bg-secondary px-2.5 py-1 text-xs font-medium">
@@ -177,4 +205,3 @@ export default async function KasirPage() {
     </div>
   );
 }
-

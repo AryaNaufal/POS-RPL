@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdminSession } from "@/lib/auth/admin-request";
-import { createServiceClient } from "@/lib/supabase/service";
+import { createServiceClient } from "@/lib/mysql/service";
 import { writeAuditLogSafe } from "@/lib/audit/write-audit-log";
 
 export async function PATCH(
@@ -19,9 +19,9 @@ export async function PATCH(
 
   const body = (await request.json().catch(() => null)) as
     | {
-        name?: string;
-        symbol?: string;
-      }
+      name?: string;
+      symbol?: string;
+    }
     | null;
 
   if (!body) {
@@ -36,8 +36,8 @@ export async function PATCH(
     return NextResponse.json({ error: "Tidak ada data untuk diupdate" }, { status: 400 });
   }
 
-  const supabase = createServiceClient();
-  const { data: beforeData, error: beforeError } = await supabase
+  const db = createServiceClient();
+  const { data: beforeData, error: beforeError } = await db
     .from("product_units")
     .select("id, name, symbol")
     .eq("id", unitId)
@@ -50,7 +50,7 @@ export async function PATCH(
     return NextResponse.json({ error: "Satuan tidak ditemukan" }, { status: 404 });
   }
 
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from("product_units")
     .update(payload)
     .eq("id", unitId)
@@ -87,8 +87,8 @@ export async function DELETE(
     return NextResponse.json({ error: "unitId tidak valid" }, { status: 400 });
   }
 
-  const supabase = createServiceClient();
-  const { data: beforeData, error: beforeError } = await supabase
+  const db = createServiceClient();
+  const { data: beforeData, error: beforeError } = await db
     .from("product_units")
     .select("id, name, symbol")
     .eq("id", unitId)
@@ -101,7 +101,7 @@ export async function DELETE(
     return NextResponse.json({ error: "Satuan tidak ditemukan" }, { status: 404 });
   }
 
-  const { error } = await supabase.from("product_units").delete().eq("id", unitId);
+  const { error } = await db.from("product_units").delete().eq("id", unitId);
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 400 });
   }

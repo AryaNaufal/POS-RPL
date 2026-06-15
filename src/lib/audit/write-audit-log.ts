@@ -1,9 +1,9 @@
-import { createServiceClient } from "@/lib/supabase/service";
+import { createServiceClient } from "@/lib/mysql/service";
 import { CreateAuditLogInput } from "@/types/entities/audit-log";
 
 export async function writeAuditLog(payload: CreateAuditLogInput) {
-  const supabase = createServiceClient();
-  const { error } = await supabase.from("audit_logs").insert({
+  const db = createServiceClient();
+  const { error } = await db.from("audit_logs").insert({
     actor_user_id: payload.actorUserId,
     action: payload.action,
     entity_type: payload.entityType,

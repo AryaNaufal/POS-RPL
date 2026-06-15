@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdminSession } from "@/lib/auth/admin-request";
-import { createServiceClient } from "@/lib/supabase/service";
+import { createServiceClient } from "@/lib/mysql/service";
 import { writeAuditLogSafe } from "@/lib/audit/write-audit-log";
 
 function normalizeSupplierCode(value: string) {
@@ -28,13 +28,13 @@ export async function PATCH(
 
   const body = (await request.json().catch(() => null)) as
     | {
-        code?: string | null;
-        name?: string;
-        phone?: string | null;
-        email?: string | null;
-        address?: string | null;
-        contactPerson?: string | null;
-      }
+      code?: string | null;
+      name?: string;
+      phone?: string | null;
+      email?: string | null;
+      address?: string | null;
+      contactPerson?: string | null;
+    }
     | null;
 
   if (!body) {
@@ -59,8 +59,8 @@ export async function PATCH(
     return NextResponse.json({ error: "Tidak ada data untuk diupdate" }, { status: 400 });
   }
 
-  const supabase = createServiceClient();
-  const { data: beforeData, error: beforeError } = await supabase
+  const db = createServiceClient();
+  const { data: beforeData, error: beforeError } = await db
     .from("suppliers")
     .select("id, code, name, phone, email, address, contact_person")
     .eq("id", supplierId)
@@ -73,7 +73,7 @@ export async function PATCH(
     return NextResponse.json({ error: "Supplier tidak ditemukan" }, { status: 404 });
   }
 
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from("suppliers")
     .update(payload)
     .eq("id", supplierId)
@@ -110,8 +110,8 @@ export async function DELETE(
     return NextResponse.json({ error: "supplierId tidak valid" }, { status: 400 });
   }
 
-  const supabase = createServiceClient();
-  const { data: beforeData, error: beforeError } = await supabase
+  const db = createServiceClient();
+  const { data: beforeData, error: beforeError } = await db
     .from("suppliers")
     .select("id, code, name, phone, email, address, contact_person")
     .eq("id", supplierId)
@@ -124,7 +124,7 @@ export async function DELETE(
     return NextResponse.json({ error: "Supplier tidak ditemukan" }, { status: 404 });
   }
 
-  const { error } = await supabase.from("suppliers").delete().eq("id", supplierId);
+  const { error } = await db.from("suppliers").delete().eq("id", supplierId);
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 400 });
   }

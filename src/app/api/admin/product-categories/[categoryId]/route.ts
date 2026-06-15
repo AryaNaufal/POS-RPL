@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdminSession } from "@/lib/auth/admin-request";
-import { createServiceClient } from "@/lib/supabase/service";
+import { createServiceClient } from "@/lib/mysql/service";
 import { writeAuditLogSafe } from "@/lib/audit/write-audit-log";
 
 function normalizeCategoryCode(value: string) {
@@ -23,11 +23,11 @@ export async function PATCH(
 
   const body = (await request.json().catch(() => null)) as
     | {
-        code?: string | null;
-        name?: string;
-        parentId?: string | null;
-        isActive?: boolean;
-      }
+      code?: string | null;
+      name?: string;
+      parentId?: string | null;
+      isActive?: boolean;
+    }
     | null;
 
   if (!body) {
@@ -44,8 +44,8 @@ export async function PATCH(
     return NextResponse.json({ error: "Tidak ada data untuk diupdate" }, { status: 400 });
   }
 
-  const supabase = createServiceClient();
-  const { data: beforeData, error: beforeError } = await supabase
+  const db = createServiceClient();
+  const { data: beforeData, error: beforeError } = await db
     .from("product_categories")
     .select("id, parent_id, code, name, is_active")
     .eq("id", categoryId)
@@ -58,7 +58,7 @@ export async function PATCH(
     return NextResponse.json({ error: "Kategori tidak ditemukan" }, { status: 404 });
   }
 
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from("product_categories")
     .update(payload)
     .eq("id", categoryId)
@@ -95,8 +95,8 @@ export async function DELETE(
     return NextResponse.json({ error: "categoryId tidak valid" }, { status: 400 });
   }
 
-  const supabase = createServiceClient();
-  const { data: beforeData, error: beforeError } = await supabase
+  const db = createServiceClient();
+  const { data: beforeData, error: beforeError } = await db
     .from("product_categories")
     .select("id, parent_id, code, name, is_active")
     .eq("id", categoryId)
@@ -109,7 +109,7 @@ export async function DELETE(
     return NextResponse.json({ error: "Kategori tidak ditemukan" }, { status: 404 });
   }
 
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from("product_categories")
     .update({ is_active: false })
     .eq("id", categoryId)

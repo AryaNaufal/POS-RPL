@@ -1,9 +1,9 @@
-import { createClient } from "@/lib/supabase/route-handler";
+import { createClient } from "@/lib/mysql/route-handler";
 import { NextResponse } from "next/server";
 import { randomBytes, scryptSync } from "node:crypto";
 
 export async function POST(request: Request) {
-  const supabase = await createClient();
+  const db = await createClient();
   const { name, email, password } = await request.json();
 
   if (!name || !email || !password) {
@@ -43,7 +43,7 @@ export async function POST(request: Request) {
   const derivedKey = scryptSync(rawPassword, salt, 64).toString("hex");
   const passwordHash = `${salt}:${derivedKey}`;
 
-  const { error } = await supabase.from("users").insert({
+  const { error } = await db.from("users").insert({
     name: normalizedName,
     email: normalizedEmail,
     password_hash: passwordHash,

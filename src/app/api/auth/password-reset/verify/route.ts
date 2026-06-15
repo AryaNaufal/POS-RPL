@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createServiceClient } from "@/lib/supabase/service";
+import { createServiceClient } from "@/lib/mysql/service";
 import { hashPasswordResetToken } from "@/lib/auth/password-reset";
 
 export async function GET(request: Request) {
@@ -11,8 +11,8 @@ export async function GET(request: Request) {
   }
 
   const tokenHash = hashPasswordResetToken(token);
-  const supabase = createServiceClient();
-  const { data, error } = await supabase
+  const db = createServiceClient();
+  const { data, error } = await db
     .from("password_reset_tokens")
     .select("id, expires_at, used_at")
     .eq("token_hash", tokenHash)

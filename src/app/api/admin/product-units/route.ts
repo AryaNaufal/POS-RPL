@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdminSession } from "@/lib/auth/admin-request";
-import { createServiceClient } from "@/lib/supabase/service";
+import { createServiceClient } from "@/lib/mysql/service";
 import { writeAuditLogSafe } from "@/lib/audit/write-audit-log";
 
 export async function GET(request: Request) {
@@ -13,8 +13,8 @@ export async function GET(request: Request) {
   const keyword = searchParams.get("keyword")?.trim();
   const isActive = searchParams.get("isActive");
 
-  const supabase = createServiceClient();
-  let query = supabase
+  const db = createServiceClient();
+  let query = db
     .from("product_units")
     .select("id, name, symbol, created_at")
     .order("created_at", { ascending: false });
@@ -44,9 +44,9 @@ export async function POST(request: Request) {
 
   const body = (await request.json().catch(() => null)) as
     | {
-        name?: string;
-        symbol?: string;
-      }
+      name?: string;
+      symbol?: string;
+    }
     | null;
 
   if (!body?.name || !body?.symbol) {
@@ -59,8 +59,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Nama dan simbol satuan tidak valid" }, { status: 400 });
   }
 
-  const supabase = createServiceClient();
-  const { data, error } = await supabase
+  const db = createServiceClient();
+  const { data, error } = await db
     .from("product_units")
     .insert({
       name,

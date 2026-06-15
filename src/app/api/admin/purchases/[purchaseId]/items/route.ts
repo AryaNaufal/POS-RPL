@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdminSession } from "@/lib/auth/admin-request";
-import { createServiceClient } from "@/lib/supabase/service";
+import { createServiceClient } from "@/lib/mysql/service";
 import { hasStoreAccess } from "@/lib/auth/store-scope";
 import { updatePurchaseTotals } from "@/lib/purchases/totals";
 
@@ -25,8 +25,8 @@ export async function POST(
     return NextResponse.json({ error: "Data item tidak valid" }, { status: 400 });
   }
 
-  const supabase = createServiceClient();
-  const { data: purchase, error: fetchError } = await supabase
+  const db = createServiceClient();
+  const { data: purchase, error: fetchError } = await db
     .from("purchases")
     .select("store_id, status")
     .eq("id", purchaseId)
@@ -51,7 +51,7 @@ export async function POST(
   const taxAmount = Number(body.taxAmount ?? 0);
   const total = (qty * unitCost) - discountAmount + taxAmount;
 
-  const { data: item, error: itemError } = await supabase
+  const { data: item, error: itemError } = await db
     .from("purchase_items")
     .insert({
       purchase_id: purchaseId,
@@ -69,7 +69,7 @@ export async function POST(
   if (itemError) return NextResponse.json({ error: itemError.message }, { status: 400 });
 
   // Update purchase totals
-  await updatePurchaseTotals(supabase, purchaseId);
+  await updatePurchaseTotals(db, purchaseId);
 
   return NextResponse.json({ data: item });
 }

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdminSession } from "@/lib/auth/admin-request";
-import { createServiceClient } from "@/lib/supabase/service";
+import { createServiceClient } from "@/lib/mysql/service";
 import { writeAuditLogSafe } from "@/lib/audit/write-audit-log";
 
 const PLACEHOLDER_IMAGE_URL = "https://placehold.co/600x400";
@@ -18,8 +18,8 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const keyword = searchParams.get("keyword")?.trim();
 
-  const supabase = createServiceClient();
-  let query = supabase
+  const db = createServiceClient();
+  let query = db
     .from("products")
     .select(
       "id, sku, name, image_url, sell_price, buy_price, min_stock, is_active, category_id, unit_id, product_categories(name), product_units(name, symbol)"
@@ -46,23 +46,23 @@ export async function POST(request: Request) {
 
   const body = (await request.json().catch(() => null)) as
     | {
-        sku?: string;
-        name?: string;
-        categoryId?: string | null;
-        category_id?: string | null;
-        unitId?: string | null;
-        unit_id?: string | null;
-        buyPrice?: number;
-        buy_price?: number;
-        sellPrice?: number;
-        sell_price?: number;
-        minStock?: number;
-        min_stock?: number;
-        trackStock?: boolean;
-        track_stock?: boolean;
-        imageUrl?: string | null;
-        image_url?: string | null;
-      }
+      sku?: string;
+      name?: string;
+      categoryId?: string | null;
+      category_id?: string | null;
+      unitId?: string | null;
+      unit_id?: string | null;
+      buyPrice?: number;
+      buy_price?: number;
+      sellPrice?: number;
+      sell_price?: number;
+      minStock?: number;
+      min_stock?: number;
+      trackStock?: boolean;
+      track_stock?: boolean;
+      imageUrl?: string | null;
+      image_url?: string | null;
+    }
     | null;
 
   if (!body?.sku || !body?.name) {
@@ -86,8 +86,8 @@ export async function POST(request: Request) {
   const trackStock = body.trackStock !== undefined ? body.trackStock : body.track_stock;
   const imageUrlRaw = body.imageUrl !== undefined ? body.imageUrl : body.image_url;
 
-  const supabase = createServiceClient();
-  const { data, error } = await supabase
+  const db = createServiceClient();
+  const { data, error } = await db
     .from("products")
     .insert({
       sku: normalizeSku(body.sku),

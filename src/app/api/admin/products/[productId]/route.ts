@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdminSession } from "@/lib/auth/admin-request";
-import { createServiceClient } from "@/lib/supabase/service";
+import { createServiceClient } from "@/lib/mysql/service";
 import { writeAuditLogSafe } from "@/lib/audit/write-audit-log";
 
 export async function PATCH(
@@ -15,25 +15,25 @@ export async function PATCH(
   const { productId } = await context.params;
   const body = (await request.json().catch(() => null)) as
     | {
-        sku?: string;
-        name?: string;
-        categoryId?: string | null;
-        category_id?: string | null;
-        unitId?: string | null;
-        unit_id?: string | null;
-        buyPrice?: number;
-        buy_price?: number;
-        sellPrice?: number;
-        sell_price?: number;
-        minStock?: number;
-        min_stock?: number;
-        trackStock?: boolean;
-        track_stock?: boolean;
-        imageUrl?: string | null;
-        image_url?: string | null;
-        isActive?: boolean;
-        is_active?: boolean;
-      }
+      sku?: string;
+      name?: string;
+      categoryId?: string | null;
+      category_id?: string | null;
+      unitId?: string | null;
+      unit_id?: string | null;
+      buyPrice?: number;
+      buy_price?: number;
+      sellPrice?: number;
+      sell_price?: number;
+      minStock?: number;
+      min_stock?: number;
+      trackStock?: boolean;
+      track_stock?: boolean;
+      imageUrl?: string | null;
+      image_url?: string | null;
+      isActive?: boolean;
+      is_active?: boolean;
+    }
     | null;
 
   if (!productId || !body) {
@@ -72,8 +72,8 @@ export async function PATCH(
     return NextResponse.json({ error: "Tidak ada data untuk diupdate" }, { status: 400 });
   }
 
-  const supabase = createServiceClient();
-  const { data: beforeProduct, error: beforeError } = await supabase
+  const db = createServiceClient();
+  const { data: beforeProduct, error: beforeError } = await db
     .from("products")
     .select("id, sku, name, category_id, unit_id, buy_price, sell_price, min_stock, track_stock, image_url, is_active")
     .eq("id", productId)
@@ -86,7 +86,7 @@ export async function PATCH(
     return NextResponse.json({ error: "Produk tidak ditemukan" }, { status: 404 });
   }
 
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from("products")
     .update(payload)
     .eq("id", productId)

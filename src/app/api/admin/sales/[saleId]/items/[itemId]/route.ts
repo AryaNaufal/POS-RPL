@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdminSession } from "@/lib/auth/admin-request";
-import { createServiceClient } from "@/lib/supabase/service";
+import { createServiceClient } from "@/lib/mysql/service";
 import { hasStoreAccess } from "@/lib/auth/store-scope";
 import { updateSaleTotals } from "@/lib/sales/totals";
 
@@ -12,8 +12,8 @@ export async function DELETE(
   const auth = await requireAdminSession();
   if (!auth.ok) return auth.response;
 
-  const supabase = createServiceClient();
-  const { data: sale, error: fetchError } = await supabase
+  const db = createServiceClient();
+  const { data: sale, error: fetchError } = await db
     .from("sales")
     .select("store_id, status")
     .eq("id", saleId)
@@ -32,7 +32,7 @@ export async function DELETE(
     return NextResponse.json({ error: "Hanya transaksi draft yang dapat diubah." }, { status: 400 });
   }
 
-  const { error: deleteError } = await supabase
+  const { error: deleteError } = await db
     .from("sale_items")
     .delete()
     .eq("id", itemId)
@@ -40,7 +40,7 @@ export async function DELETE(
 
   if (deleteError) return NextResponse.json({ error: deleteError.message }, { status: 400 });
 
-  await updateSaleTotals(supabase, saleId);
+  await updateSaleTotals(db, saleId);
 
   return NextResponse.json({ message: "Item berhasil dihapus" });
 }

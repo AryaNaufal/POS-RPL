@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdminSession } from "@/lib/auth/admin-request";
-import { createServiceClient } from "@/lib/supabase/service";
+import { createServiceClient } from "@/lib/mysql/service";
 import { writeAuditLogSafe } from "@/lib/audit/write-audit-log";
 
 function normalizeCategoryCode(value: string) {
@@ -17,8 +17,8 @@ export async function GET(request: Request) {
   const keyword = searchParams.get("keyword")?.trim();
   const isActive = searchParams.get("isActive");
 
-  const supabase = createServiceClient();
-  let query = supabase
+  const db = createServiceClient();
+  let query = db
     .from("product_categories")
     .select("id, parent_id, code, name, is_active, created_at, updated_at")
     .order("created_at", { ascending: false });
@@ -48,10 +48,10 @@ export async function POST(request: Request) {
 
   const body = (await request.json().catch(() => null)) as
     | {
-        code?: string | null;
-        name?: string;
-        parentId?: string | null;
-      }
+      code?: string | null;
+      name?: string;
+      parentId?: string | null;
+    }
     | null;
 
   if (!body?.name) {
@@ -70,8 +70,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Parent kategori tidak valid" }, { status: 400 });
   }
 
-  const supabase = createServiceClient();
-  const { data, error } = await supabase
+  const db = createServiceClient();
+  const { data, error } = await db
     .from("product_categories")
     .insert({
       code,

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdminSession } from "@/lib/auth/admin-request";
-import { createServiceClient } from "@/lib/supabase/service";
+import { createServiceClient } from "@/lib/mysql/service";
 import { getAccessibleStoreIds } from "@/lib/auth/store-scope";
 import { writeAuditLogSafe } from "@/lib/audit/write-audit-log";
 
@@ -28,8 +28,8 @@ export async function GET(request: Request) {
     return NextResponse.json({ data: [] });
   }
 
-  const supabase = createServiceClient();
-  let query = supabase
+  const db = createServiceClient();
+  let query = db
     .from("stores")
     .select("id, code, name, phone, email, address, is_active, created_at, updated_at")
     .in("id", storeIds)
@@ -60,12 +60,12 @@ export async function POST(request: Request) {
 
   const body = (await request.json().catch(() => null)) as
     | {
-        code?: string;
-        name?: string;
-        phone?: string | null;
-        email?: string | null;
-        address?: string | null;
-      }
+      code?: string;
+      name?: string;
+      phone?: string | null;
+      email?: string | null;
+      address?: string | null;
+    }
     | null;
 
   if (!body?.code || !body?.name) {
@@ -86,9 +86,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Format email toko tidak valid" }, { status: 400 });
   }
 
-  const supabase = createServiceClient();
+  const db = createServiceClient();
 
-  const { data: createdStore, error: createStoreError } = await supabase
+  const { data: createdStore, error: createStoreError } = await db
     .from("stores")
     .insert({
       code,
@@ -107,18 +107,18 @@ export async function POST(request: Request) {
 
   const roleCodeForCreator = "admin";
 
-  const { data: creatorRole, error: roleError } = await supabase
+  const { data: creatorRole, error: roleError } = await db
     .from("roles")
     .select("id")
     .eq("code", roleCodeForCreator)
     .single();
 
   if (roleError || !creatorRole) {
-    await supabase.from("stores").delete().eq("id", createdStore.id);
+    await db.from("stores").delete().eq("id", createdStore.id);
     return NextResponse.json({ error: "Role default untuk creator tidak ditemukan" }, { status: 400 });
   }
 
-  const { error: assignError } = await supabase.from("user_store_roles").insert({
+  const { error: assignError } = await db.from("user_store_roles").insert({
     user_id: auth.session.userId,
     store_id: createdStore.id,
     role_id: creatorRole.id,
@@ -126,7 +126,7 @@ export async function POST(request: Request) {
   });
 
   if (assignError) {
-    await supabase.from("stores").delete().eq("id", createdStore.id);
+    await db.from("stores").delete().eq("id", createdStore.id);
     return NextResponse.json(
       { error: "Gagal assign creator ke store baru. Pembuatan toko dibatalkan." },
       { status: 400 }

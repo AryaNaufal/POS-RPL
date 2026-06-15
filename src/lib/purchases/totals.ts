@@ -1,7 +1,7 @@
-import { createServiceClient } from "@/lib/supabase/service";
+import { createServiceClient } from "@/lib/mysql/service";
 
-export async function updatePurchaseTotals(supabase: ReturnType<typeof createServiceClient>, purchaseId: string) {
-  const { data: items, error } = await supabase
+export async function updatePurchaseTotals(db: ReturnType<typeof createServiceClient>, purchaseId: string) {
+  const { data: items, error } = await db
     .from("purchase_items")
     .select("qty, unit_cost, discount_amount, tax_amount, total")
     .eq("purchase_id", purchaseId);
@@ -13,14 +13,14 @@ export async function updatePurchaseTotals(supabase: ReturnType<typeof createSer
   let taxTotal = 0;
   let grandTotal = 0;
 
-  items.forEach((item) => {
+  items.forEach((item: any) => {
     subtotal += Number(item.qty) * Number(item.unit_cost);
     discountTotal += Number(item.discount_amount);
     taxTotal += Number(item.tax_amount);
     grandTotal += Number(item.total);
   });
 
-  await supabase
+  await db
     .from("purchases")
     .update({
       subtotal,

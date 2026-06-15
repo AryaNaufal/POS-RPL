@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdminSession } from "@/lib/auth/admin-request";
-import { createServiceClient } from "@/lib/supabase/service";
+import { createServiceClient } from "@/lib/mysql/service";
 import { hasStoreAccess } from "@/lib/auth/store-scope";
 import { writeAuditLogSafe } from "@/lib/audit/write-audit-log";
 
@@ -12,8 +12,8 @@ export async function GET(
   const auth = await requireAdminSession();
   if (!auth.ok) return auth.response;
 
-  const supabase = createServiceClient();
-  const { data: sale, error } = await supabase
+  const db = createServiceClient();
+  const { data: sale, error } = await db
     .from("sales")
     .select(
       "*, stores(id, name), customers(id, name), cashier:cashier_id(id, name, email), sale_items(*), sale_payments(*)"
@@ -46,8 +46,8 @@ export async function PATCH(
     note?: string | null;
   } | null;
 
-  const supabase = createServiceClient();
-  const { data: sale, error: fetchError } = await supabase
+  const db = createServiceClient();
+  const { data: sale, error: fetchError } = await db
     .from("sales")
     .select("store_id, status")
     .eq("id", saleId)
@@ -70,7 +70,7 @@ export async function PATCH(
   if (body?.note !== undefined) updateData.note = body.note;
   if (body?.status !== undefined) updateData.status = "completed";
 
-  const { data: updatedSale, error: updateError } = await supabase
+  const { data: updatedSale, error: updateError } = await db
     .from("sales")
     .update(updateData)
     .eq("id", saleId)
@@ -99,8 +99,8 @@ export async function DELETE(
   const auth = await requireAdminSession();
   if (!auth.ok) return auth.response;
 
-  const supabase = createServiceClient();
-  const { data: sale, error: fetchError } = await supabase
+  const db = createServiceClient();
+  const { data: sale, error: fetchError } = await db
     .from("sales")
     .select("store_id, status")
     .eq("id", saleId)
@@ -119,7 +119,7 @@ export async function DELETE(
     return NextResponse.json({ error: "Hanya transaksi draft yang dapat dihapus." }, { status: 400 });
   }
 
-  const { error: deleteError } = await supabase
+  const { error: deleteError } = await db
     .from("sales")
     .delete()
     .eq("id", saleId);

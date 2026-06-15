@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireSession } from "@/lib/auth/request-session";
-import { createServiceClient } from "@/lib/supabase/service";
+import { createServiceClient } from "@/lib/mysql/service";
 import { hasStoreAccess } from "@/lib/auth/store-scope";
 import { writeAuditLogSafe } from "@/lib/audit/write-audit-log";
 import type { CreateSaleInput } from "@/types/forms/sale-form";
@@ -15,10 +15,10 @@ function buildInvoiceNo() {
   return `INV-${y}${m}${d}-${random}`;
 }
 
-async function createInvoiceNo(supabase: ReturnType<typeof createServiceClient>) {
+async function createInvoiceNo(db: ReturnType<typeof createServiceClient>) {
   for (let i = 0; i < 6; i += 1) {
     const candidate = buildInvoiceNo();
-    const { count, error } = await supabase
+    const { count, error } = await db
       .from("sales")
       .select("id", { count: "exact", head: true })
       .eq("invoice_no", candidate);
@@ -39,7 +39,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Payload transaksi tidak valid." }, { status: 400 });
   }
 
-  const supabase = createServiceClient();
+  const db = createServiceClient();
 
   const canAccessStore = await hasStoreAccess(auth.session.userId, body.store_id, [
     "kasir",
@@ -51,11 +51,11 @@ export async function POST(request: Request) {
 
   const productIds = [...new Set(body.items.map((item) => item.product_id))];
   const [{ data: products, error: productError }, { data: stocks, error: stockError }] = await Promise.all([
-    supabase
+    db
       .from("products")
       .select("id, sku, name, sell_price, track_stock, is_active")
       .in("id", productIds),
-    supabase
+    db
       .from("product_stocks")
       .select("id, product_id, qty_on_hand")
       .eq("store_id", body.store_id)
@@ -70,7 +70,7 @@ export async function POST(request: Request) {
   }
 
   const productMap = new Map((products ?? []).map((product: any) => [product.id, product]));
-  const stockMap = new Map((stocks ?? []).map((stock: any) => [stock.product_id, Number(stock.qty_on_hand ?? 0)]));
+  const stockMap = new Map<string, number>((stocks ?? []).map((stock: any) => [stock.product_id, Number(stock.qty_on_hand ?? 0)]));
 
   for (const item of body.items) {
     const product = productMap.get(item.product_id) as any;
@@ -88,8 +88,8 @@ export async function POST(request: Request) {
     }
   }
 
-  const invoiceNo = await createInvoiceNo(supabase);
-  
+  const invoiceNo = await createInvoiceNo(db);
+
   // Calculate totals from items for safety
   const calculatedSubtotal = body.items.reduce((total, item) => {
     const product = productMap.get(item.product_id) as any;
@@ -102,7 +102,7 @@ export async function POST(request: Request) {
   const serviceTotal = Number(body.service_total || 0);
   const grandTotal = calculatedSubtotal - discountTotal + taxTotal + serviceTotal;
 
-  const { data: activeShift } = await supabase
+  const { data: activeShift } = await db
     .from("cashier_shifts")
     .select("id")
     .eq("store_id", body.store_id)
@@ -115,7 +115,7 @@ export async function POST(request: Request) {
   const saleStatus = "completed";
   const paidTotal = grandTotal;
 
-  const { data: sale, error: saleError } = await supabase
+  const { data: sale, error: saleError } = await db
     .from("sales")
     .insert({
       invoice_no: invoiceNo,
@@ -159,7 +159,7 @@ export async function POST(request: Request) {
     };
   });
 
-  const { error: saleItemsError } = await supabase.from("sale_items").insert(saleItemsPayload);
+  const { error: saleItemsError } = await db.from("sale_items").insert(saleItemsPayload);
   if (saleItemsError) {
     return NextResponse.json({ error: saleItemsError.message }, { status: 400 });
   }
@@ -172,13 +172,13 @@ export async function POST(request: Request) {
         amount: p.amount,
         reference_no: p.reference_no || null,
       }));
-      const { error: paymentError } = await supabase.from("sale_payments").insert(paymentsPayload);
+      const { error: paymentError } = await db.from("sale_payments").insert(paymentsPayload);
       if (paymentError) {
         return NextResponse.json({ error: paymentError.message }, { status: 400 });
       }
     } else {
-        // Fallback for missing payments but completed status
-        // Should ideally be handled by frontend
+      // Fallback for missing payments but completed status
+      // Should ideally be handled by frontend
     }
 
     for (const item of body.items) {
@@ -189,7 +189,7 @@ export async function POST(request: Request) {
       const nextQty = currentQty - item.qty;
       stockMap.set(item.product_id, nextQty);
 
-      const { error: stockUpsertError } = await supabase.from("product_stocks").upsert(
+      const { error: stockUpsertError } = await db.from("product_stocks").upsert(
         {
           store_id: body.store_id,
           product_id: item.product_id,
@@ -202,7 +202,7 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: stockUpsertError.message }, { status: 400 });
       }
 
-      const { error: movementError } = await supabase.from("stock_movements").insert({
+      const { error: movementError } = await db.from("stock_movements").insert({
         product_id: item.product_id,
         store_id: body.store_id,
         movement_type: "sale",

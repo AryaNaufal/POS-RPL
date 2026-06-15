@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdminSession } from "@/lib/auth/admin-request";
-import { createServiceClient } from "@/lib/supabase/service";
+import { createServiceClient } from "@/lib/mysql/service";
 import { getAccessibleStoreIds } from "@/lib/auth/store-scope";
 
 export async function GET(request: Request) {
@@ -14,13 +14,13 @@ export async function GET(request: Request) {
   const productId = searchParams.get("productId");
   const limit = Math.min(Number(searchParams.get("limit") ?? 50), 200);
 
-  const supabase = createServiceClient();
+  const db = createServiceClient();
   const storeIds = await getAccessibleStoreIds(auth.session.userId, ["admin"]);
   if (storeIds.length === 0) {
     return NextResponse.json({ error: "Akses store tidak ditemukan" }, { status: 403 });
   }
 
-  let query = supabase
+  let query = db
     .from("stock_movements")
     .select(
       "id, movement_type, qty, note, created_at, store_id, product_id, products(id, sku, name), stores(id, code, name), users(id, name, email)"

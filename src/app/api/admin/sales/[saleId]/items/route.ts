@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdminSession } from "@/lib/auth/admin-request";
-import { createServiceClient } from "@/lib/supabase/service";
+import { createServiceClient } from "@/lib/mysql/service";
 import { hasStoreAccess } from "@/lib/auth/store-scope";
 import { updateSaleTotals } from "@/lib/sales/totals";
 
@@ -21,8 +21,8 @@ export async function POST(
     return NextResponse.json({ error: "Data item tidak valid" }, { status: 400 });
   }
 
-  const supabase = createServiceClient();
-  const { data: sale, error: fetchError } = await supabase
+  const db = createServiceClient();
+  const { data: sale, error: fetchError } = await db
     .from("sales")
     .select("store_id, status")
     .eq("id", saleId)
@@ -41,7 +41,7 @@ export async function POST(
     return NextResponse.json({ error: "Hanya transaksi draft yang dapat diubah." }, { status: 400 });
   }
 
-  const { data: product, error: productError } = await supabase
+  const { data: product, error: productError } = await db
     .from("products")
     .select("id, name, sku, sell_price")
     .eq("id", body.productId)
@@ -56,7 +56,7 @@ export async function POST(
   const subtotal = qty * unitPrice;
   const total = subtotal; // Simpler for now
 
-  const { error: itemError } = await supabase
+  const { error: itemError } = await db
     .from("sale_items")
     .insert({
       sale_id: saleId,
@@ -71,7 +71,7 @@ export async function POST(
 
   if (itemError) return NextResponse.json({ error: itemError.message }, { status: 400 });
 
-  await updateSaleTotals(supabase, saleId);
+  await updateSaleTotals(db, saleId);
 
   return NextResponse.json({ message: "Item berhasil ditambahkan" });
 }

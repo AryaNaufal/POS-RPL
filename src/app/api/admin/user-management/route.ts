@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createServiceClient } from "@/lib/supabase/service";
+import { createServiceClient } from "@/lib/mysql/service";
 import { requireAdminSession } from "@/lib/auth/admin-request";
 import { getAccessibleStoreIds, hasStoreAccess } from "@/lib/auth/store-scope";
 import { writeAuditLogSafe } from "@/lib/audit/write-audit-log";
@@ -17,7 +17,7 @@ export async function GET() {
     return auth.response;
   }
 
-  const supabase = createServiceClient();
+  const db = createServiceClient();
   const storeIds = await getAccessibleStoreIds(auth.session.userId, ["admin"]);
   if (storeIds.length === 0) {
     return NextResponse.json({
@@ -34,12 +34,12 @@ export async function GET() {
     { data: roles, error: rolesError },
     { data: stores, error: storesError },
   ] = await Promise.all([
-    supabase
+    db
       .from("user_store_roles")
       .select("id, user_id, store_id, role_id, is_active, stores(id, code, name), roles(id, code, name)")
       .in("store_id", storeIds),
-    supabase.from("roles").select("id, code, name").in("code", ["admin", "kasir"]).order("id", { ascending: true }),
-    supabase
+    db.from("roles").select("id, code, name").in("code", ["admin", "kasir"]).order("id", { ascending: true }),
+    db
       .from("stores")
       .select("id, code, name")
       .eq("is_active", true)
@@ -59,7 +59,7 @@ export async function GET() {
 
   let users: User[] = [];
   if (userIds.length > 0) {
-    const { data: usersData, error: usersError } = await supabase
+    const { data: usersData, error: usersError } = await db
       .from("users")
       .select("id, name, email, is_active, approval_status, approved_at, approved_by, approval_note, created_at, updated_at, last_login_at")
       .in("id", userIds)
@@ -72,7 +72,7 @@ export async function GET() {
     users = (usersData ?? []) as User[];
   }
 
-  const { data: pendingUsersData, error: pendingUsersError } = await supabase
+  const { data: pendingUsersData, error: pendingUsersError } = await db
     .from("users")
     .select("id, name, email, is_active, approval_status, approved_at, approved_by, approval_note, created_at, updated_at, last_login_at")
     .eq("approval_status", "pending")
@@ -132,13 +132,13 @@ export async function POST(request: Request) {
     );
   }
 
-  const supabase = createServiceClient();
+  const db = createServiceClient();
   const canAccessStore = await hasStoreAccess(auth.session.userId, body.storeId, ["admin"]);
   if (!canAccessStore) {
     return NextResponse.json({ error: "Anda tidak punya akses ke store ini." }, { status: 403 });
   }
 
-  const { data: selectedRole, error: roleError } = await supabase
+  const { data: selectedRole, error: roleError } = await db
     .from("roles")
     .select("id, code")
     .eq("id", body.roleId)
@@ -149,7 +149,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Role yang dipilih tidak valid untuk scope sistem ini." }, { status: 400 });
   }
 
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from("user_store_roles")
     .upsert(
       {
@@ -167,7 +167,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: error.message }, { status: 400 });
   }
 
-  const { error: approveError } = await supabase
+  const { error: approveError } = await db
     .from("users")
     .update({
       approval_status: "approved",

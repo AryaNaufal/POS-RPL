@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createServiceClient } from "@/lib/supabase/service";
+import { createServiceClient } from "@/lib/mysql/service";
 import { requireAdminSession } from "@/lib/auth/admin-request";
 import { writeAuditLogSafe } from "@/lib/audit/write-audit-log";
 
@@ -24,8 +24,8 @@ export async function PATCH(
     );
   }
 
-  const supabase = createServiceClient();
-  const { data: beforeUser, error: beforeError } = await supabase
+  const db = createServiceClient();
+  const { data: beforeUser, error: beforeError } = await db
     .from("users")
     .select("id, is_active")
     .eq("id", userId)
@@ -38,7 +38,7 @@ export async function PATCH(
     return NextResponse.json({ error: "User tidak ditemukan" }, { status: 404 });
   }
 
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from("users")
     .update({ is_active: body.isActive })
     .eq("id", userId)

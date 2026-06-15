@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdminSession } from "@/lib/auth/admin-request";
-import { createServiceClient } from "@/lib/supabase/service";
+import { createServiceClient } from "@/lib/mysql/service";
 import { getAccessibleStoreIds, hasStoreAccess } from "@/lib/auth/store-scope";
 import { writeAuditLogSafe } from "@/lib/audit/write-audit-log";
 
@@ -15,10 +15,10 @@ function buildPurchaseNo() {
   return `PO-${y}${m}${d}-${random}`;
 }
 
-async function createPurchaseNo(supabase: ReturnType<typeof createServiceClient>) {
+async function createPurchaseNo(db: ReturnType<typeof createServiceClient>) {
   for (let i = 0; i < 6; i += 1) {
     const candidate = buildPurchaseNo();
-    const { count, error } = await supabase
+    const { count, error } = await db
       .from("purchases")
       .select("id", { count: "exact", head: true })
       .eq("purchase_no", candidate);
@@ -47,8 +47,8 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Anda tidak punya akses ke store ini." }, { status: 403 });
   }
 
-  const supabase = createServiceClient();
-  let query = supabase
+  const db = createServiceClient();
+  let query = db
     .from("purchases")
     .select(
       "id, purchase_no, store_id, supplier_id, created_by, status, subtotal, discount_total, tax_total, grand_total, note, ordered_at, received_at, created_at, stores(id, code, name), suppliers(id, code, name), users(id, name, email)"
@@ -75,10 +75,10 @@ export async function POST(request: Request) {
 
   const body = (await request.json().catch(() => null)) as
     | {
-        storeId?: string;
-        supplierId?: string | null;
-        note?: string | null;
-      }
+      storeId?: string;
+      supplierId?: string | null;
+      note?: string | null;
+    }
     | null;
 
   if (!body?.storeId) {
@@ -90,10 +90,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Anda tidak punya akses ke store ini." }, { status: 403 });
   }
 
-  const supabase = createServiceClient();
-  const purchaseNo = await createPurchaseNo(supabase);
+  const db = createServiceClient();
+  const purchaseNo = await createPurchaseNo(db);
 
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from("purchases")
     .insert({
       purchase_no: purchaseNo,

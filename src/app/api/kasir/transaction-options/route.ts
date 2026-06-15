@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireSession } from "@/lib/auth/request-session";
-import { createServiceClient } from "@/lib/supabase/service";
+import { createServiceClient } from "@/lib/mysql/service";
 import { getAccessibleStoreIds } from "@/lib/auth/store-scope";
 
 export async function GET() {
@@ -9,7 +9,7 @@ export async function GET() {
     return auth.response;
   }
 
-  const supabase = createServiceClient();
+  const db = createServiceClient();
   const storeIds = await getAccessibleStoreIds(auth.session.userId, ["kasir", "admin"]);
 
   if (storeIds.length === 0) {
@@ -19,7 +19,7 @@ export async function GET() {
     );
   }
 
-  const { data: activeAssignment, error: assignmentError } = await supabase
+  const { data: activeAssignment, error: assignmentError } = await db
     .from("stores")
     .select("id, code, name")
     .in("id", storeIds)
@@ -42,12 +42,12 @@ export async function GET() {
 
   const [{ data: customers, error: customersError }, { data: products, error: productsError }] =
     await Promise.all([
-      supabase
+      db
         .from("customers")
         .select("id, name, code")
         .order("name", { ascending: true })
         .limit(200),
-      supabase
+      db
         .from("products")
         .select("id, sku, name, sell_price, is_active")
         .eq("is_active", true)

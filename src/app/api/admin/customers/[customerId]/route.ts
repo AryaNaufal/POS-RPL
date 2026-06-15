@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdminSession } from "@/lib/auth/admin-request";
-import { createServiceClient } from "@/lib/supabase/service";
+import { createServiceClient } from "@/lib/mysql/service";
 import { writeAuditLogSafe } from "@/lib/audit/write-audit-log";
 
 function normalizeCustomerCode(value: string) {
@@ -28,12 +28,12 @@ export async function PATCH(
 
   const body = (await request.json().catch(() => null)) as
     | {
-        code?: string | null;
-        name?: string;
-        phone?: string | null;
-        email?: string | null;
-        address?: string | null;
-      }
+      code?: string | null;
+      name?: string;
+      phone?: string | null;
+      email?: string | null;
+      address?: string | null;
+    }
     | null;
 
   if (!body) {
@@ -57,8 +57,8 @@ export async function PATCH(
     return NextResponse.json({ error: "Tidak ada data untuk diupdate" }, { status: 400 });
   }
 
-  const supabase = createServiceClient();
-  const { data: beforeData, error: beforeError } = await supabase
+  const db = createServiceClient();
+  const { data: beforeData, error: beforeError } = await db
     .from("customers")
     .select("id, code, name, phone, email, address")
     .eq("id", customerId)
@@ -71,7 +71,7 @@ export async function PATCH(
     return NextResponse.json({ error: "Customer tidak ditemukan" }, { status: 404 });
   }
 
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from("customers")
     .update(payload)
     .eq("id", customerId)
@@ -108,8 +108,8 @@ export async function DELETE(
     return NextResponse.json({ error: "customerId tidak valid" }, { status: 400 });
   }
 
-  const supabase = createServiceClient();
-  const { data: beforeData, error: beforeError } = await supabase
+  const db = createServiceClient();
+  const { data: beforeData, error: beforeError } = await db
     .from("customers")
     .select("id, code, name, phone, email, address")
     .eq("id", customerId)
@@ -122,7 +122,7 @@ export async function DELETE(
     return NextResponse.json({ error: "Customer tidak ditemukan" }, { status: 404 });
   }
 
-  const { error } = await supabase.from("customers").delete().eq("id", customerId);
+  const { error } = await db.from("customers").delete().eq("id", customerId);
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 400 });
   }

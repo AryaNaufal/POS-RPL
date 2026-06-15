@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdminSession } from "@/lib/auth/admin-request";
-import { createServiceClient } from "@/lib/supabase/service";
+import { createServiceClient } from "@/lib/mysql/service";
 import { hasStoreAccess } from "@/lib/auth/store-scope";
 import { updatePurchaseTotals } from "@/lib/purchases/totals";
 
@@ -19,8 +19,8 @@ export async function PATCH(
     taxAmount?: number;
   } | null;
 
-  const supabase = createServiceClient();
-  const { data: purchase, error: fetchError } = await supabase
+  const db = createServiceClient();
+  const { data: purchase, error: fetchError } = await db
     .from("purchases")
     .select("store_id, status")
     .eq("id", purchaseId)
@@ -39,7 +39,7 @@ export async function PATCH(
     return NextResponse.json({ error: "Hanya pembelian draft yang dapat diubah." }, { status: 400 });
   }
 
-  const { data: item, error: itemFetchError } = await supabase
+  const { data: item, error: itemFetchError } = await db
     .from("purchase_items")
     .select("*")
     .eq("id", itemId)
@@ -56,7 +56,7 @@ export async function PATCH(
   const taxAmount = Number(body?.taxAmount ?? item.tax_amount);
   const total = (qty * unitCost) - discountAmount + taxAmount;
 
-  const { data: updatedItem, error: updateError } = await supabase
+  const { data: updatedItem, error: updateError } = await db
     .from("purchase_items")
     .update({
       qty,
@@ -71,7 +71,7 @@ export async function PATCH(
 
   if (updateError) return NextResponse.json({ error: updateError.message }, { status: 400 });
 
-  await updatePurchaseTotals(supabase, purchaseId);
+  await updatePurchaseTotals(db, purchaseId);
 
   return NextResponse.json({ data: updatedItem });
 }
@@ -84,8 +84,8 @@ export async function DELETE(
   const auth = await requireAdminSession();
   if (!auth.ok) return auth.response;
 
-  const supabase = createServiceClient();
-  const { data: purchase, error: fetchError } = await supabase
+  const db = createServiceClient();
+  const { data: purchase, error: fetchError } = await db
     .from("purchases")
     .select("store_id, status")
     .eq("id", purchaseId)
@@ -104,7 +104,7 @@ export async function DELETE(
     return NextResponse.json({ error: "Hanya pembelian draft yang dapat diubah." }, { status: 400 });
   }
 
-  const { error: deleteError } = await supabase
+  const { error: deleteError } = await db
     .from("purchase_items")
     .delete()
     .eq("id", itemId)
@@ -112,7 +112,7 @@ export async function DELETE(
 
   if (deleteError) return NextResponse.json({ error: deleteError.message }, { status: 400 });
 
-  await updatePurchaseTotals(supabase, purchaseId);
+  await updatePurchaseTotals(db, purchaseId);
 
   return NextResponse.json({ message: "Item berhasil dihapus" });
 }

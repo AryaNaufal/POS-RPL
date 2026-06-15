@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdminSession } from "@/lib/auth/admin-request";
-import { createServiceClient } from "@/lib/supabase/service";
+import { createServiceClient } from "@/lib/mysql/service";
 import { hasStoreAccess } from "@/lib/auth/store-scope";
 import { writeAuditLogSafe } from "@/lib/audit/write-audit-log";
 
@@ -12,12 +12,12 @@ export async function POST(request: Request) {
 
   const body = (await request.json().catch(() => null)) as
     | {
-        productId?: string;
-        storeId?: string;
-        type?: "adjustment_in" | "adjustment_out";
-        qty?: number;
-        note?: string;
-      }
+      productId?: string;
+      storeId?: string;
+      type?: "adjustment_in" | "adjustment_out";
+      qty?: number;
+      note?: string;
+    }
     | null;
 
   if (!body?.productId || !body?.storeId || !body?.type || typeof body.qty !== "number") {
@@ -34,8 +34,8 @@ export async function POST(request: Request) {
 
   const delta = body.type === "adjustment_in" ? body.qty : -body.qty;
 
-  const supabase = createServiceClient();
-  const { data: currentStock, error: stockError } = await supabase
+  const db = createServiceClient();
+  const { data: currentStock, error: stockError } = await db
     .from("product_stocks")
     .select("id, qty_on_hand")
     .eq("product_id", body.productId)
@@ -58,7 +58,7 @@ export async function POST(request: Request) {
     qty_on_hand: nextQty,
   };
 
-  const { error: upsertError } = await supabase
+  const { error: upsertError } = await db
     .from("product_stocks")
     .upsert(upsertPayload, { onConflict: "product_id,store_id" });
 
@@ -66,7 +66,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: upsertError.message }, { status: 400 });
   }
 
-  const { data: movement, error: movementError } = await supabase
+  const { data: movement, error: movementError } = await db
     .from("stock_movements")
     .insert({
       product_id: body.productId,

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdminSession } from "@/lib/auth/admin-request";
-import { createServiceClient } from "@/lib/supabase/service";
+import { createServiceClient } from "@/lib/mysql/service";
 import { hasStoreAccess } from "@/lib/auth/store-scope";
 import { writeAuditLogSafe } from "@/lib/audit/write-audit-log";
 
@@ -34,13 +34,13 @@ export async function PATCH(
 
   const body = (await request.json().catch(() => null)) as
     | {
-        code?: string;
-        name?: string;
-        phone?: string | null;
-        email?: string | null;
-        address?: string | null;
-        isActive?: boolean;
-      }
+      code?: string;
+      name?: string;
+      phone?: string | null;
+      email?: string | null;
+      address?: string | null;
+      isActive?: boolean;
+    }
     | null;
 
   if (!body) {
@@ -65,8 +65,8 @@ export async function PATCH(
     return NextResponse.json({ error: "Tidak ada data untuk diupdate" }, { status: 400 });
   }
 
-  const supabase = createServiceClient();
-  const { data: beforeStore, error: beforeError } = await supabase
+  const db = createServiceClient();
+  const { data: beforeStore, error: beforeError } = await db
     .from("stores")
     .select("id, code, name, phone, email, address, is_active")
     .eq("id", storeId)
@@ -79,7 +79,7 @@ export async function PATCH(
     return NextResponse.json({ error: "Store tidak ditemukan" }, { status: 404 });
   }
 
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from("stores")
     .update(payload)
     .eq("id", storeId)
@@ -121,8 +121,8 @@ export async function DELETE(
     return NextResponse.json({ error: "Anda tidak punya akses ke store ini." }, { status: 403 });
   }
 
-  const supabase = createServiceClient();
-  const { data: beforeStore, error: beforeError } = await supabase
+  const db = createServiceClient();
+  const { data: beforeStore, error: beforeError } = await db
     .from("stores")
     .select("id, code, name, is_active")
     .eq("id", storeId)
@@ -135,7 +135,7 @@ export async function DELETE(
     return NextResponse.json({ error: "Store tidak ditemukan" }, { status: 404 });
   }
 
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from("stores")
     .update({ is_active: false })
     .eq("id", storeId)

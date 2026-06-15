@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdminSession } from "@/lib/auth/admin-request";
-import { createServiceClient } from "@/lib/supabase/service";
+import { createServiceClient } from "@/lib/mysql/service";
 import { getAccessibleStoreIds } from "@/lib/auth/store-scope";
 import type { SalesReportRow } from "@/types/views/report";
 
@@ -31,8 +31,8 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Akses ditolak." }, { status: 403 });
   }
 
-  const supabase = createServiceClient();
-  let query = supabase
+  const db = createServiceClient();
+  let query = db
     .from("sales")
     .select("id, sold_at, grand_total, subtotal, discount_total, tax_total")
     .eq("status", "completed")
@@ -49,7 +49,7 @@ export async function GET(request: Request) {
 
   let qtyBySaleId = new Map<string, number>();
   if (saleIds.length > 0) {
-    const { data: saleItems, error: saleItemsError } = await supabase
+    const { data: saleItems, error: saleItemsError } = await db
       .from("sale_items")
       .select("sale_id, qty")
       .in("sale_id", saleIds);
